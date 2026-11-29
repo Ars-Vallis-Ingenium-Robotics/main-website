@@ -38,6 +38,9 @@
         available.Add(("/admin/projects", "Projects", "Plan milestones, ownership, and delivery dates."));
         available.Add(("/admin/decision-matrices", "Decision Matrices", "Compare options using weighted criteria."));
         if (groups.Any(g => access.CanManageGroup(g.Id)))
+        {
+            available.Add(("/admin/availability", "Availability polls", "Find a time together and share a final decision."));
             available.Add(("/admin/forms", "Forms", "Create surveys and sign-ups for groups you manage."));
+        }
     }
 }

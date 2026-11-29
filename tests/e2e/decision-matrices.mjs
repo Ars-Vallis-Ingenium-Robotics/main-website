@@ -32,7 +32,8 @@ let log = "";
 async function stage() {
   const tracked = execFileSync("git", ["ls-files", "-z", "--", project, "content"], { cwd: root, encoding: "utf8" });
   const moduleFiles = ["Components/Pages/Admin/DecisionMatrices.razor", "Endpoints/DecisionMatrixEndpoints.cs",
-    "Store/DecisionMatrices.cs", "wwwroot/css/decision-matrices.css"].map(file => `${project}/${file}`);
+    "Store/DecisionMatrices.cs", "wwwroot/css/decision-matrices.css",
+    "Endpoints/AvailabilityPollEndpoints.cs", "Store/AvailabilityPolls.cs"].map(file => `${project}/${file}`);
   const files = new Set([...tracked.split("\0").filter(Boolean), ...moduleFiles]);
   for (const file of files) {
     const dest = join(fixture, file);

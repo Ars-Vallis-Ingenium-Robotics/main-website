@@ -42,6 +42,7 @@ jobs:
           node projects.mjs
           node decision-matrices.mjs
           node forms.mjs
+          node availability-polls.mjs
       - if: failure()
         run: cat app.log
 

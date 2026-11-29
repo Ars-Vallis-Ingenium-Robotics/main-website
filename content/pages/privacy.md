@@ -38,6 +38,9 @@ Their own leads (and the club's officers, for AVI teams) can see and fix them, a
 and award letters. If an organization turns on its leaderboard, everyone in that organization sees members' names and
 season totals.
 
+### Availability polls
+Polls store the organizer, organization/team, title, schedule, time zone, visibility settings, respondent names, optional email addresses, and each availability answer in the site's SQLite database. Anyone with an unlisted poll link can view it; organizers may hide names and individual answers, leaving only aggregate overlap. Organizers can optionally require a shared passcode to submit responses; the site stores a PBKDF2-SHA256 hash rather than the passcode. Respondent email addresses are not displayed publicly and are used only for duplicate prevention. A respondent edit credential is associated with the response and placed in an HttpOnly browser cookie on the device used to submit. Poll organizers can see individual responses. Avoid putting sensitive information in poll titles, details, or schedule labels.
+
 ### Buying or donating
 To hand over a shirt or send a receipt we keep your name, email, optional phone number and your order. Payment happens on PayPal; we never see your card. Officers use this only for your order, and you can ask us to delete it once it's done.
 

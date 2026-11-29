@@ -308,6 +308,33 @@ public sealed class SiteDb
         );
         CREATE INDEX purchase_approval_policy_events_by_org ON purchase_approval_policy_events(organization_id, id);
         """,
+        // 10: organization-owned availability polls and respondent answers.
+        """
+        CREATE TABLE availability_polls (
+            id TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, organization_id TEXT NOT NULL,
+            team_id TEXT NOT NULL, creator_email TEXT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL,
+            timezone TEXT NOT NULL, closed INTEGER NOT NULL DEFAULT 0, hide_names INTEGER NOT NULL DEFAULT 0,
+            restrict_responses INTEGER NOT NULL DEFAULT 0, decision TEXT, review_required INTEGER NOT NULL DEFAULT 0,
+            created_utc TEXT NOT NULL, updated_utc TEXT NOT NULL
+        );
+        CREATE INDEX availability_polls_by_org ON availability_polls(organization_id, created_utc);
+        CREATE TABLE availability_slots(poll_id TEXT NOT NULL REFERENCES availability_polls(id) ON DELETE CASCADE,
+            id TEXT NOT NULL, label TEXT NOT NULL, PRIMARY KEY(poll_id,id));
+        CREATE TABLE availability_responses(id INTEGER PRIMARY KEY, poll_id TEXT NOT NULL REFERENCES availability_polls(id) ON DELETE CASCADE,
+            name TEXT NOT NULL, timezone TEXT NOT NULL, answers TEXT NOT NULL, updated_utc TEXT NOT NULL);
+        CREATE INDEX availability_responses_by_poll ON availability_responses(poll_id,id);
+        """,
+        // 11: slot modes, response protection, and private respondent update credentials.
+        """
+        ALTER TABLE availability_polls ADD COLUMN mode TEXT NOT NULL DEFAULT 'slots';
+        ALTER TABLE availability_slots ADD COLUMN kind TEXT NOT NULL DEFAULT 'time';
+        ALTER TABLE availability_responses ADD COLUMN email TEXT;
+        ALTER TABLE availability_responses ADD COLUMN edit_token TEXT;
+        CREATE UNIQUE INDEX availability_response_edit_token ON availability_responses(edit_token);
+        CREATE UNIQUE INDEX availability_response_email ON availability_responses(poll_id,email) WHERE email IS NOT NULL;
+        """,
+        // 12: optional shared response passcode. Only a PBKDF2 hash is persisted.
+        "ALTER TABLE availability_polls ADD COLUMN access_passcode_hash TEXT;",
     ];
 
     private static void Migrate(SqliteConnection c)

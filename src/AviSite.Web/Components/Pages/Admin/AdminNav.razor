@@ -11,6 +11,10 @@
         <a href="/admin/purchasing" class="@(Current == "purchasing" ? "is-current" : "")" aria-current="@(Current == "purchasing" ? "page" : null)">Purchasing</a>
         <a href="/admin/inventory" class="@(Current == "inventory" ? "is-current" : "")" aria-current="@(Current == "inventory" ? "page" : null)">Inventory</a>
         <a href="/admin/projects" class="@(Current == "projects" ? "is-current" : "")" aria-current="@(Current == "projects" ? "page" : null)">Projects</a>
+        @if (canManageAvailability)
+        {
+            <a href="/admin/availability" class="@(Current == "availability" ? "is-current" : "")" aria-current="@(Current == "availability" ? "page" : null)">Availability polls</a>
+        }
         <a href="/admin/decision-matrices" class="@(Current == "decision-matrices" ? "is-current" : "")" aria-current="@(Current == "decision-matrices" ? "page" : null)">Decision matrices</a>
         <a href="/admin/forms" class="@(Current == "forms" ? "is-current" : "")" aria-current="@(Current == "forms" ? "page" : null)">Forms</a>
     }
@@ -71,7 +75,7 @@
     [CascadingParameter] public HttpContext? Http { get; set; }
     private bool isAdmin, hasAccount;
     private string? team;
-    private bool lead, canPeople, owner;
+    private bool lead, canPeople, owner, canManageAvailability;
     private string who = "";
     private GroupTree Tree = new([]);
     private List<(HoursEntry Entry, string Name)> forgotten = [];
@@ -85,6 +89,11 @@
         lead = u?.IsInRole("Lead") == true;
         owner = u?.IsInRole("Owner") == true;
         hasAccount = u?.FindFirst(AccountAuth.EmailClaim) is not null;
+        if (Http is not null && hasAccount)
+        {
+            var access = await Http.AccessAsync(Accounts);
+            canManageAvailability = access.Tree.Ordered().Any(g => access.CanManageGroup(g.Id));
+        }
         canPeople = hasAccount && (isAdmin || lead);
         // Accounts show their name; the old shared passwords show what they unlock.
         who = hasAccount ? u!.Identity?.Name ?? "" : team is not null ? team.ToUpperInvariant() + " password" : "officer password";

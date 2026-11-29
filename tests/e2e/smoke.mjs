@@ -2223,7 +2223,8 @@ await test("team tools: direct account-menu access, scoped cards, and dark theme
     await accountMenu.locator("summary").click();
     await accountMenu.locator('a[href="/admin/tools"]').click();
     assert.match(await ownerPage.locator("h1").innerText(), /Team tools/i);
-    assert.equal(await ownerPage.locator(".tool-hub__card").count(), 5, "owner sees all five modules");
+    assert.equal(await ownerPage.locator(".tool-hub__card").count(), 6, "owner sees all six modules");
+    assert.equal(await ownerPage.locator('.tool-hub__card[href="/admin/availability"]').count(), 1, "manager sees Availability polls");
     assert.equal(await ownerPage.locator('.tool-hub__card[href="/admin/forms"]').count(), 1, "owner sees Forms");
     assert.equal(await ownerPage.locator('.admin-nav a[href="/admin/tools"]').getAttribute("aria-current"), "page");
     await ownerPage.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
@@ -2267,6 +2268,8 @@ await test("team tools: direct account-menu access, scoped cards, and dark theme
     await memberPage.goto(BASE + "/admin/tools");
     assert.equal(await memberPage.locator(".tool-hub__card").count(), 4, "non-manager does not get a dead Forms-create card");
     assert.equal(await memberPage.locator('.tool-hub__card[href="/admin/forms"]').count(), 0);
+    assert.equal(await memberPage.locator('.tool-hub__card[href="/admin/availability"]').count(), 0, "non-manager does not get a dead Availability polls card");
+    assert.equal(await memberPage.locator('.admin-nav a[href="/admin/availability"]').count(), 0, "non-manager navigation omits restricted Availability polls");
     const moduleHrefs = await memberPage.locator(".tool-hub__card").evaluateAll(links => links.map(link => link.getAttribute("href")));
     for (const href of moduleHrefs) {
       const response = await memberPage.goto(BASE + href);
