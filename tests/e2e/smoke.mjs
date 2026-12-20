@@ -2291,6 +2291,8 @@ await test("project Gantt stays within 320px and 375px; schedule scroll is conta
     await create.locator('input[name="description"]').fill("Responsive Gantt viewport fixture");
     await Promise.all([pg.waitForURL(/result=saved/), create.locator('button').click()]);
     const plan = pg.locator(".plan").filter({ has: pg.getByRole("heading", { name: title }) });
+    // The add form is folded away until its heading is opened.
+    await plan.locator("summary", { hasText: "Add milestone" }).click();
     const addTask = plan.locator('form[action$="/task"]');
     await addTask.locator('input[name="title"]').fill(`Milestone ${"long-name-".repeat(8)}`);
     await addTask.locator('input[name="ownerEmail"]').fill("owner@example.com");
