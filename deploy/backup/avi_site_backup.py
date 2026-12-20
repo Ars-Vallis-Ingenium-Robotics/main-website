@@ -420,9 +420,15 @@ def write_encrypted_archive(
         write_archive(staging, plain_archive)
         encrypted = encrypt(plain_archive, passfile)
 
-        # The workspace is inside out_dir, so this is a rename on one
-        # filesystem: the archive appears complete or not at all.
         archive = out_dir / encrypted.name
+        checksum = checksum_file_for(encrypted)
+        digest = sha256_of(encrypted)
+        checksum.write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
+
+        # The workspace is inside out_dir, so each move is a rename on one
+        # filesystem: a file appears complete or not at all. The checksum
+        # goes first, so an archive is never in place without its checksum.
+        os.replace(checksum, checksum_file_for(archive))
         os.replace(encrypted, archive)
     return archive, file_count
 
@@ -445,10 +451,6 @@ def command_backup(options: argparse.Namespace) -> None:
 
     archive, file_count = write_encrypted_archive(
         data_dir, out_dir, name, passfile
-    )
-    digest = sha256_of(archive)
-    checksum_file_for(archive).write_text(
-        f"{digest}  {archive.name}\n", encoding="utf-8"
     )
     size = archive.stat().st_size
     log(f"wrote {archive.name}: {size} bytes, database + {file_count} files")
@@ -493,6 +495,14 @@ def command_verify(options: argparse.Namespace) -> None:
     log("restore verification PASSED")
 
 
+def nearest_existing_folder(path: Path) -> Path:
+    """The closest folder above `path` that already exists."""
+    for parent in path.absolute().parents:
+        if parent.is_dir():
+            return parent
+    raise BackupError(f"no existing folder above {path}")
+
+
 def command_restore(options: argparse.Namespace) -> None:
     archive = Path(options.archive)
     target = Path(options.target)
@@ -502,15 +512,16 @@ def command_restore(options: argparse.Namespace) -> None:
         raise BackupError(f"{target} is not empty; restore needs an empty folder")
     confirm_checksum(archive)
 
-    # Unpack and check in a temporary folder beside the target. The target
-    # only receives the data once every check has passed, so a failed
-    # restore leaves nothing half-written behind.
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=target.parent) as workspace_name:
+    # Unpack and check in a temporary folder near the target. Nothing is
+    # created at or above the target until every check has passed, so a
+    # failed restore leaves nothing behind.
+    workspace_parent = nearest_existing_folder(target)
+    with tempfile.TemporaryDirectory(dir=workspace_parent) as workspace_name:
         unpacked = Path(workspace_name) / "data"
         unpacked.mkdir(mode=0o700)
         unpack(archive, passfile, unpacked)
         summary = check_restored_copy(unpacked, data_dir=None)
+        target.parent.mkdir(parents=True, exist_ok=True)
         if target.exists():
             target.rmdir()
         os.replace(unpacked, target)

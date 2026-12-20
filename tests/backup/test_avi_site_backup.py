@@ -242,10 +242,31 @@ class BackupTests(unittest.TestCase):
     def test_failed_restore_leaves_no_folder_behind(self) -> None:
         self.backup()
         self.passfile.write_text("not-the-passphrase\n", encoding="utf-8")
-        restore_root = Path(self.scratch.name) / "restore-root"
-        result = self.restore(restore_root / "data")
+        scratch = Path(self.scratch.name)
+        before = sorted(path.name for path in scratch.iterdir())
+
+        # Neither "restore-root" nor "data" exists yet.
+        result = self.restore(scratch / "restore-root" / "data")
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(list(restore_root.iterdir()), [])
+        after = sorted(path.name for path in scratch.iterdir())
+        self.assertEqual(after, before)
+
+    def test_restore_creates_missing_parent_folders(self) -> None:
+        self.backup()
+        target = Path(self.scratch.name) / "new" / "deeper" / "data"
+        result = self.restore(target)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((target / "site.db").is_file())
+
+    def test_an_archive_always_arrives_with_its_checksum(self) -> None:
+        self.backup()
+        archive = self.archives()[0]
+        checksum_file = archive.with_name(archive.name + ".sha256")
+        recorded = checksum_file.read_text(encoding="utf-8").split()
+        self.assertEqual(recorded[1], archive.name)
+        self.assertEqual(len(recorded[0]), 64)
+        names = sorted(path.name for path in self.out_dir.iterdir())
+        self.assertEqual(names, [archive.name, checksum_file.name])
 
     def test_restore_fills_a_folder_that_exists_but_is_empty(self) -> None:
         self.backup()
