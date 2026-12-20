@@ -579,10 +579,27 @@ async function dependencyLoopsAreRefused(lead, taskAddress, taskIds) {
   const loopLocation = await postTask(lead, html, taskAddress, closingTheLoop);
   assert.match(loopLocation, /problem=loop/);
 
-  const after = await readPage(lead);
+  let after = await readPage(lead);
   assert.doesNotMatch(after, /<strong>Self<\/strong>/, "the refused rename was not stored");
   assert.match(after, /Depends on: Design/, "Build still depends on Design");
   assert.doesNotMatch(after, /<span>Depends on: Build<\/span>/, "Design does not depend on Build");
+
+  // Two tasks may share a dependency: Review and Build both depend on Design, and Launch on both.
+  // That is a diamond, not a loop, so it is accepted.
+  const dates = { startDate: "2026-01-06", dueDate: "2026-01-20" };
+  await postTask(lead, after, taskAddress, { title: "Review", dependency: taskIds.designId, ...dates });
+  after = await readPage(lead);
+  const reviewId = taskIdByTitle(after, "Review");
+  const launch = { title: "Launch", dependency: [taskIds.buildId, reviewId], ...dates };
+  const launchLocation = await postTask(lead, after, taskAddress, launch);
+  assert.match(launchLocation, /result=task-saved/, "a diamond of dependencies is accepted");
+
+  // Design depending on Launch would close a loop three tasks long: Design, Launch, Build, Design.
+  after = await readPage(lead);
+  const launchId = taskIdByTitle(after, "Launch");
+  const longLoop = { taskId: taskIds.designId, title: "Design", dependency: launchId };
+  const longLoopLocation = await postTask(lead, after, taskAddress, longLoop);
+  assert.match(longLoopLocation, /problem=loop/, "a loop through three tasks is refused");
 }
 
 async function emptyDescriptionsAreAccepted(lead, taskAddress) {
@@ -693,6 +710,30 @@ async function archiveNeedsTheFormToken(lead, projectId) {
   assert.doesNotMatch(after, /Delivery Plan Revised/);
 }
 
+async function archivedProjectCannotBeChanged(lead, projectId, taskAddress) {
+  // The archived project's forms are gone from the page, so the token comes from the sign-out form.
+  const html = await readPage(lead);
+  const token = antiForgeryField(findForm(html, "/admin/logout"));
+
+  const rename = { ...token, id: projectId, teamId: "sms", title: "Back from the archive", description: "" };
+  await expectStatus(lead.post("/admin/projects/save", rename), 404);
+
+  const task = {
+    ...token,
+    title: "Added after archiving",
+    ownerEmail: "member@example.test",
+    status: "Planned",
+    startDate: "2026-01-01",
+    dueDate: "2026-01-10",
+    progress: "0",
+    description: "",
+  };
+  await expectStatus(lead.post(taskAddress, task), 404);
+  await expectStatus(lead.post(`/admin/projects/${projectId}/archive`, token), 404);
+
+  assert.doesNotMatch(await readPage(lead), /Back from the archive/);
+}
+
 /** Makes a database as the release before this one left it: the project tables exist, made at start-up. */
 function writeDatabaseFromEarlierRelease(dataDirectory) {
   writeAccounts(dataDirectory);
@@ -776,6 +817,9 @@ async function runAllChecks() {
 
   await archiveNeedsTheFormToken(lead, projectId);
   reportPassed("archiving needs the form's anti-forgery token, and then hides the project");
+
+  await archivedProjectCannotBeChanged(lead, projectId, taskAddress);
+  reportPassed("an archived project cannot be renamed, given tasks or archived again");
 
   await earlierDatabaseStillStarts();
   reportPassed("a database from the earlier release starts cleanly and keeps its projects");

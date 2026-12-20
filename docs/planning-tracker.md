@@ -61,6 +61,8 @@ Behaviour stays the same except where listed under "Changes".
 - Dates are shown as "Jan 10, 2026".
 - The archive form checks its anti-forgery token. Before, another website
   could have archived a project on a signed-in lead's behalf.
+- An archived project cannot be renamed, given tasks or archived again.
+  Before, a lead who still had its address could change it unseen.
 - The "Create project" form is shown only to someone who leads a team, and
   lists only the teams they lead. Before, a member could fill it in and
   get "not found".

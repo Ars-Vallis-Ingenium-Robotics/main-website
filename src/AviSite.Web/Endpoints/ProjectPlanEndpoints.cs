@@ -47,9 +47,9 @@ public static class ProjectPlanEndpoints
         }
 
         var existing = string.IsNullOrWhiteSpace(id) ? null : store.Find(id);
-        if (existing is not null && existing.TeamId != team.Id)
+        if (existing is not null && (existing.TeamId != team.Id || existing.Archived))
         {
-            // The form named a project that belongs to a different team.
+            // The form named a project that belongs to a different team, or one that has been archived.
             return Results.NotFound();
         }
 
@@ -142,10 +142,14 @@ public static class ProjectPlanEndpoints
             .ToArray();
     }
 
+    /// <summary>
+    /// True when the person leads the project's team and the project is still active.
+    /// An archived project is hidden from the page, so it cannot be changed either.
+    /// </summary>
     private static bool CanManageProject(Access access, ProjectPlan project)
     {
         var teamStillExists = access.Tree.Find(project.TeamId) is not null;
-        return teamStillExists && access.CanManageGroup(project.TeamId);
+        return teamStillExists && !project.Archived && access.CanManageGroup(project.TeamId);
     }
 
     private static IResult BackWithResult(string result, string? projectId)

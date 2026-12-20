@@ -137,31 +137,68 @@ public static partial class ProjectPlanRules
     /// </summary>
     public static bool HasLoop(IReadOnlyDictionary<string, IReadOnlyList<string>> dependsOn)
     {
-        var beingFollowed = new HashSet<string>();
+        // Tasks whose links have all been followed to the end without finding a loop.
         var finished = new HashSet<string>();
 
-        bool LeadsBackToItself(string taskId)
+        foreach (var start in dependsOn.Keys)
         {
-            if (beingFollowed.Contains(taskId))
+            if (!finished.Contains(start) && PathLoopsBack(start, dependsOn, finished))
             {
                 return true;
             }
-            if (!finished.Add(taskId))
-            {
-                // Already followed to the end from another starting point.
-                return false;
-            }
-
-            beingFollowed.Add(taskId);
-            if (dependsOn.TryGetValue(taskId, out var dependencies) && dependencies.Any(LeadsBackToItself))
-            {
-                return true;
-            }
-            beingFollowed.Remove(taskId);
-            return false;
         }
+        return false;
+    }
 
-        return dependsOn.Keys.Any(LeadsBackToItself);
+    /// <summary>
+    /// Walks every chain of links that begins at <paramref name="start"/>.
+    /// True when a chain reaches a task that is already on it.
+    /// </summary>
+    private static bool PathLoopsBack(
+        string start,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> dependsOn,
+        HashSet<string> finished)
+    {
+        // The chain being walked is kept in a list here, not as one method call inside another.
+        // A project with a very long chain of tasks would otherwise run the program out of call stack.
+        var path = new Stack<(string TaskId, int NextLink)>();
+        var onPath = new HashSet<string> { start };
+        path.Push((start, 0));
+
+        while (path.Count > 0)
+        {
+            var (taskId, nextLink) = path.Pop();
+            var links = LinksFrom(taskId, dependsOn);
+            if (nextLink == links.Count)
+            {
+                // Every link from this task has been followed. Step back to the task before it.
+                onPath.Remove(taskId);
+                finished.Add(taskId);
+                continue;
+            }
+
+            // Remember to come back for this task's next link, then follow the current one.
+            path.Push((taskId, nextLink + 1));
+            var next = links[nextLink];
+            if (onPath.Contains(next))
+            {
+                return true;
+            }
+            if (finished.Contains(next))
+            {
+                continue;
+            }
+            onPath.Add(next);
+            path.Push((next, 0));
+        }
+        return false;
+    }
+
+    private static IReadOnlyList<string> LinksFrom(
+        string taskId,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> dependsOn)
+    {
+        return dependsOn.TryGetValue(taskId, out var links) ? links : [];
     }
 
     private static string? CheckTitle(string title)
