@@ -24,7 +24,10 @@
         @if (projects is not null)
         {
             <ProjectNotice Result="@Result" Problem="@Problem" />
-            <NewProjectForm Teams="@teams" />
+            @if (manageableTeams.Count > 0)
+            {
+                <NewProjectForm Teams="@manageableTeams" />
+            }
 
             @if (projects.Count == 0)
             {
@@ -60,7 +63,8 @@
     // Stays null when nobody with an account is signed in, and then the page shows no projects at all.
     private IReadOnlyList<ProjectView>? projects;
 
-    private IReadOnlyList<AccountGroup> teams = [];
+    // Only someone who leads a team can create a project, so only they are shown the form.
+    private IReadOnlyList<AccountGroup> manageableTeams = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -75,7 +79,8 @@
             return;
         }
 
-        teams = access.Tree.Ordered().Where(team => access.CanSee(team.Id)).ToArray();
+        var teams = access.Tree.Ordered().Where(team => access.CanSee(team.Id)).ToArray();
+        manageableTeams = teams.Where(team => access.CanManageGroup(team.Id)).ToArray();
         var today = ProjectText.TodayInPacific();
         var plans = Plans.ListForTeams(teams.Select(team => team.Id));
         projects = plans

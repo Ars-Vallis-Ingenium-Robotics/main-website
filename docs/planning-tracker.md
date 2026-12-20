@@ -58,17 +58,28 @@ Behaviour stays the same except where listed under "Changes".
   and the separate start-up initializer is removed.
 - The page asks the database for each project's tasks and dependencies
   once, not once per task.
+- Dates are shown as "Jan 10, 2026".
+- The archive form checks its anti-forgery token. Before, another website
+  could have archived a project on a signed-in lead's behalf.
+- The "Create project" form is shown only to someone who leads a team, and
+  lists only the teams they lead. Before, a member could fill it in and
+  get "not found".
+- A finished task is never overdue. "Today" is the Pacific date, so a task
+  becomes overdue at Pacific midnight.
+- The task filter stays on the chosen value after "Filter" is pressed.
+- A timeline bar is green when its task is done and red when it is blocked.
 
 ### Acceptance checks
 
-- The four existing scenarios in `tests/e2e/projects.mjs` still pass.
-- New scenarios pass for: empty description accepted for a project and for
-  a task; a success message after saving; a specific message for each kind
-  of rejected save; the readable "Updated" time.
+- The four scenarios in the old `tests/e2e/projects.mjs` pass against the
+  rewritten module with the test file unchanged.
+- The rewritten `tests/e2e/projects.mjs` passes. It covers each change
+  above except the bar colours, and each reason a save is refused.
 - A database that already has the module's tables from the old initializer
-  starts cleanly with the new migration.
+  starts cleanly with the new migration and keeps its projects.
 - `tests/e2e/csp-lint.mjs` still passes.
-- No hand-written file in the module has a line over 120 characters.
+- `scripts/check-line-length.mjs` passes: no file in the module has a line
+  over 120 characters.
 - `CONTRIBUTING.md` states the readability standard.
 
 ## Later slices

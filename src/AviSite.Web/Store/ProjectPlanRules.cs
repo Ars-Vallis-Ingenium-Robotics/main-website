@@ -185,7 +185,11 @@ public static partial class ProjectPlanRules
         return looksLikeEmail ? null : ProjectProblem.OwnerInvalid;
     }
 
-    private static string? CheckSchedule(string? startText, string? dueText, out DateOnly startDate, out DateOnly dueDate)
+    private static string? CheckSchedule(
+        string? startText,
+        string? dueText,
+        out DateOnly startDate,
+        out DateOnly dueDate)
     {
         dueDate = default;
         if (!TryReadDate(startText, out startDate) || !TryReadDate(dueText, out dueDate))
