@@ -151,7 +151,8 @@ data directory, outside the release folders, so deploys never touch it:
 - `accounts.json` (people, teams), `countdowns.json`, `tool-usage.json`, `orders.json`: small JSON files.
 - `keys/`: sign-in and cart cookies (losing it just signs everyone out).
 
-Locally that's `src/AviSite.Web/App_Data/` (git-ignored). Back up with `sqlite3 site.db ".backup site-backup.db"`
+Locally that's `src/AviSite.Web/App_Data/` (git-ignored). Production is backed up nightly, encrypted and
+restore-checked: see [docs/backups.md](docs/backups.md). For a quick manual copy, `sqlite3 site.db ".backup site-backup.db"`
 (safe while the site runs) plus a copy of the JSON files and `keys/`. In production the site logs a warning at startup if the data directory is inside a release.
 
 Server files: `deploy/systemd/avi-site-{prod,testing}.service` (user units),
