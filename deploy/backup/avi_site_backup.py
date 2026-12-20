@@ -201,7 +201,7 @@ def run_gpg(arguments: list[str], passfile: Path) -> None:
 
 
 def encrypt(plain: Path, passfile: Path) -> Path:
-    """Encrypt `plain`, delete it, and return the encrypted file."""
+    """Encrypt `plain` and return the encrypted file, written next to it."""
     encrypted = plain.with_name(plain.name + ".gpg")
     run_gpg(
         [
@@ -212,7 +212,6 @@ def encrypt(plain: Path, passfile: Path) -> Path:
         ],
         passfile,
     )
-    plain.unlink()
     os.chmod(encrypted, 0o600)
     return encrypted
 
@@ -239,7 +238,12 @@ def run_drive(*arguments: str) -> dict | list:
     if result.returncode != 0:
         detail = result.stderr.strip()[:400]
         raise BackupError(f"Google Drive {arguments[0]} failed: {detail}")
-    return json.loads(result.stdout or "{}")
+    try:
+        return json.loads(result.stdout or "{}")
+    except ValueError:
+        raise BackupError(
+            f"Google Drive {arguments[0]} did not answer with JSON"
+        ) from None
 
 
 def copy_to_drive(archive: Path, account: str, folder: str) -> None:
@@ -298,7 +302,10 @@ def confirm_checksum(archive: Path) -> None:
     checksum_file = checksum_file_for(archive)
     if not checksum_file.is_file():
         raise BackupError(f"no checksum file next to {archive.name}")
-    expected = checksum_file.read_text(encoding="utf-8").split()[0]
+    words = checksum_file.read_text(encoding="utf-8").split()
+    if not words:
+        raise BackupError(f"checksum file for {archive.name} is empty")
+    expected = words[0]
     if expected != sha256_of(archive):
         raise BackupError(f"checksum mismatch for {archive.name}")
 
@@ -388,6 +395,38 @@ def check_restored_copy(restored: Path, data_dir: Path | None) -> str:
 # Commands
 # --------------------------------------------------------------------------
 
+def write_encrypted_archive(
+    data_dir: Path,
+    out_dir: Path,
+    name: str,
+    passfile: Path,
+) -> tuple[Path, int]:
+    """Copy, pack and encrypt the data directory.
+
+    Returns the encrypted archive and the number of files in it, not
+    counting the database.
+
+    The unencrypted copy and the unencrypted archive only ever exist inside
+    one temporary folder. That folder is deleted when this function ends,
+    also when a step fails, so a failed run leaves nothing readable behind.
+    """
+    with tempfile.TemporaryDirectory(dir=out_dir) as workspace_name:
+        workspace = Path(workspace_name)
+        staging = workspace / "staging"
+        staging.mkdir()
+        file_count = stage_data_directory(data_dir, staging)
+
+        plain_archive = workspace / name
+        write_archive(staging, plain_archive)
+        encrypted = encrypt(plain_archive, passfile)
+
+        # The workspace is inside out_dir, so this is a rename on one
+        # filesystem: the archive appears complete or not at all.
+        archive = out_dir / encrypted.name
+        os.replace(encrypted, archive)
+    return archive, file_count
+
+
 def command_backup(options: argparse.Namespace) -> None:
     data_dir = Path(options.data_dir)
     out_dir = Path(options.out_dir)
@@ -404,13 +443,9 @@ def command_backup(options: argparse.Namespace) -> None:
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     name = f"{ARCHIVE_PREFIX}-{options.label}-{stamp}.tar.gz"
 
-    with tempfile.TemporaryDirectory(dir=out_dir) as staging_name:
-        staging = Path(staging_name)
-        file_count = stage_data_directory(data_dir, staging)
-        plain_archive = out_dir / name
-        write_archive(staging, plain_archive)
-
-    archive = encrypt(plain_archive, passfile)
+    archive, file_count = write_encrypted_archive(
+        data_dir, out_dir, name, passfile
+    )
     digest = sha256_of(archive)
     checksum_file_for(archive).write_text(
         f"{digest}  {archive.name}\n", encoding="utf-8"
@@ -465,14 +500,34 @@ def command_restore(options: argparse.Namespace) -> None:
 
     if target.exists() and any(target.iterdir()):
         raise BackupError(f"{target} is not empty; restore needs an empty folder")
-    target.mkdir(parents=True, exist_ok=True)
-    os.chmod(target, 0o700)
-
     confirm_checksum(archive)
-    unpack(archive, passfile, target)
-    summary = check_restored_copy(target, data_dir=None)
+
+    # Unpack and check in a temporary folder beside the target. The target
+    # only receives the data once every check has passed, so a failed
+    # restore leaves nothing half-written behind.
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as workspace_name:
+        unpacked = Path(workspace_name) / "data"
+        unpacked.mkdir(mode=0o700)
+        unpack(archive, passfile, unpacked)
+        summary = check_restored_copy(unpacked, data_dir=None)
+        if target.exists():
+            target.rmdir()
+        os.replace(unpacked, target)
+    os.chmod(target, 0o700)
     log(f"restored {archive.name} into {target}: {summary}")
     log("the live data directory was not changed; see docs/backups.md")
+
+
+def count_of_at_least_one(text: str) -> int:
+    """Read --keep. Zero or less would prune nothing, or the wrong archives."""
+    try:
+        count = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number")
+    if count < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return count
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -484,7 +539,7 @@ def build_parser() -> argparse.ArgumentParser:
     backup.add_argument("--out-dir", required=True)
     backup.add_argument("--passfile", required=True)
     backup.add_argument("--label", default="prod")
-    backup.add_argument("--keep", type=int, default=30)
+    backup.add_argument("--keep", type=count_of_at_least_one, default=30)
     # The Drive settings usually come from the service's environment file,
     # so the account and folder id stay out of this public repository.
     backup.add_argument(
@@ -526,6 +581,10 @@ def main() -> int:
         return 1
     except subprocess.CalledProcessError as error:
         log(f"FAILED: {error.cmd[0]} exited with {error.returncode}")
+        return 1
+    except (OSError, sqlite3.Error, tarfile.TarError) as error:
+        # A missing file, a full disk, a locked database, a broken archive.
+        log(f"FAILED: {type(error).__name__}: {error}")
         return 1
     return 0
 

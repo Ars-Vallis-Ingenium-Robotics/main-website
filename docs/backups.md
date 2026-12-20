@@ -45,9 +45,11 @@ in chat, or put it on a command line.
 ## Restore drill
 
 `deploy/backup/restore-drill.sh` unpacks the newest archive into a throwaway
-folder, starts the current production release on it on a spare local port,
-checks that it answers, then deletes the folder. It never touches the live
-site. Run it after changing anything here, and before relying on a backup.
+folder and starts the current production release on it on a spare local
+port. It passes only when the health check, the home page and the sign-in
+page all answer 200 and the log has no errors. Then it deletes the folder.
+It never touches the live site. Run it after changing anything here, and
+before relying on a backup.
 
 ## Restoring production
 
@@ -129,3 +131,9 @@ The tests build a throwaway data directory with made-up rows. They cover
 backup then verify, encryption and file modes, restore of rows still in the
 `-wal` file, refusal to restore into a non-empty folder, damaged archives,
 a wrong passphrase, a table missing from the archive, and retention.
+
+They also cover what a failure leaves behind: a failed encryption leaves no
+unencrypted copy, and a failed restore leaves no half-written folder.
+
+Not covered by the tests: the Google Drive upload and pruning. Those need a
+real Drive folder; they were checked by hand with made-up data.

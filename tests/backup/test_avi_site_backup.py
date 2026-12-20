@@ -22,7 +22,11 @@ SCRIPT = REPO / "deploy" / "backup" / "avi_site_backup.py"
 LABEL = "selftest"
 
 
-def run_script(*arguments: str) -> subprocess.CompletedProcess:
+def run_script(
+    *arguments: str,
+    search_path: str | None = None,
+) -> subprocess.CompletedProcess:
+    """Run the backup script. `search_path` replaces PATH when given."""
     command = [sys.executable, str(SCRIPT), *arguments]
     # Drop any Drive settings from the caller's environment, so a test run
     # can never upload a test archive to a real Drive folder.
@@ -31,6 +35,8 @@ def run_script(*arguments: str) -> subprocess.CompletedProcess:
         for name, value in os.environ.items()
         if not name.startswith("AVI_BACKUP_DRIVE_")
     }
+    if search_path is not None:
+        environment["PATH"] = search_path
     return subprocess.run(
         command, capture_output=True, text=True, env=environment
     )
@@ -82,7 +88,11 @@ class BackupTests(unittest.TestCase):
 
     # -- helpers -----------------------------------------------------------
 
-    def backup(self, keep: int = 30) -> subprocess.CompletedProcess:
+    def backup(
+        self,
+        keep: int = 30,
+        search_path: str | None = None,
+    ) -> subprocess.CompletedProcess:
         return run_script(
             "backup",
             "--data-dir", str(self.data_dir),
@@ -90,7 +100,24 @@ class BackupTests(unittest.TestCase):
             "--passfile", str(self.passfile),
             "--label", LABEL,
             "--keep", str(keep),
+            search_path=search_path,
         )
+
+    def restore(self, target: Path) -> subprocess.CompletedProcess:
+        return run_script(
+            "restore",
+            "--archive", str(self.archives()[0]),
+            "--target", str(target),
+            "--passfile", str(self.passfile),
+        )
+
+    def folder_with_a_gpg_that_always_fails(self) -> Path:
+        folder = Path(self.scratch.name) / "broken-tools"
+        folder.mkdir()
+        fake_gpg = folder / "gpg"
+        fake_gpg.write_text("#!/bin/sh\nexit 2\n", encoding="utf-8")
+        fake_gpg.chmod(0o700)
+        return folder
 
     def verify(self) -> subprocess.CompletedProcess:
         return run_script(
@@ -195,6 +222,48 @@ class BackupTests(unittest.TestCase):
         self.assertIn("20200103T000000Z", names[0])
         leftovers = list(self.out_dir.glob("*20200101T000000Z*"))
         self.assertEqual(leftovers, [])
+
+    def test_failed_encryption_leaves_nothing_unencrypted_behind(self) -> None:
+        broken_tools = self.folder_with_a_gpg_that_always_fails()
+        search_path = f"{broken_tools}{os.pathsep}{os.environ['PATH']}"
+        result = self.backup(search_path=search_path)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("gpg exited with 2", result.stdout)
+        # No archive, no unencrypted tarball, no leftover working folder.
+        self.assertEqual(list(self.out_dir.iterdir()), [])
+
+    def test_keep_must_be_at_least_one(self) -> None:
+        for keep in (0, -1):
+            result = self.backup(keep=keep)
+            self.assertEqual(result.returncode, 2, f"--keep {keep}")
+            self.assertIn("must be at least 1", result.stderr)
+        self.assertFalse(self.out_dir.exists())
+
+    def test_failed_restore_leaves_no_folder_behind(self) -> None:
+        self.backup()
+        self.passfile.write_text("not-the-passphrase\n", encoding="utf-8")
+        restore_root = Path(self.scratch.name) / "restore-root"
+        result = self.restore(restore_root / "data")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(list(restore_root.iterdir()), [])
+
+    def test_restore_fills_a_folder_that_exists_but_is_empty(self) -> None:
+        self.backup()
+        target = Path(self.scratch.name) / "restored"
+        target.mkdir()
+        result = self.restore(target)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((target / "site.db").is_file())
+        self.assertEqual(target.stat().st_mode & 0o777, 0o700)
+
+    def test_an_empty_checksum_file_is_a_clear_failure(self) -> None:
+        self.backup()
+        archive = self.archives()[0]
+        archive.with_name(archive.name + ".sha256").write_text("")
+        result = self.verify()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("checksum file", result.stdout)
+        self.assertNotIn("Traceback", result.stderr)
 
     def test_backup_fails_without_a_database(self) -> None:
         empty = Path(self.scratch.name) / "empty"

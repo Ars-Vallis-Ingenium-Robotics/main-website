@@ -2,8 +2,9 @@
 # Restore drill: prove the newest backup can run the site.
 #
 # Unpacks the newest production archive into a throwaway folder, starts the
-# current production release on it on a spare local port, checks that it
-# answers, then stops it and deletes the folder.
+# current production release on it on a spare local port, checks that the
+# health check, the home page and the sign-in page all answer 200 and that
+# the log has no errors, then stops it and deletes the folder.
 #
 # The live site and the live data directory are never touched. The drill
 # starts the site without prod.env, so it has no Discord token or Google
@@ -63,17 +64,21 @@ for _attempt in $(seq 1 60); do
 done
 echo "healthz on restored data: $status"
 
+pages_ok="yes"
 for path in / /admin/login; do
     code="$(curl -s -o /dev/null -w '%{http_code}' \
         "http://127.0.0.1:$DRILL_PORT$path" || true)"
     echo "GET $path -> $code"
+    if [ "$code" != "200" ]; then
+        pages_ok="no"
+    fi
 done
 
 errors="$(grep -c -i -E '^(fail|crit)|Unhandled exception' \
     "$DRILL_DIR/app.log" || true)"
 echo "errors in the drill's log: $errors"
 
-if [ "$status" != "200" ] || [ "$errors" != "0" ]; then
+if [ "$status" != "200" ] || [ "$pages_ok" != "yes" ] || [ "$errors" != "0" ]; then
     echo "RESTORE DRILL FAILED"
     grep -i -A2 -E '^(fail|crit)' "$DRILL_DIR/app.log" | cut -c1-200 | head -20
     exit 1
