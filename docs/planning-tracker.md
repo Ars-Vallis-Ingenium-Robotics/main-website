@@ -68,6 +68,14 @@ Behaviour stays the same except where listed under "Changes".
   becomes overdue at Pacific midnight.
 - The task filter stays on the chosen value after "Filter" is pressed.
 - A timeline bar is green when its task is done and red when it is blocked.
+- On each project card the timeline and task list come first. The lead's
+  forms ("Add milestone", "Rename or archive project") are folded away
+  below them, so on a phone the timeline is near the top.
+- The "depends on" choices are one labelled group on their own row.
+- Fields, checkboxes and fold-out headings are at least 44 pixels tall.
+
+Known and left for a later slice: after a refused save the form comes back
+empty, so what was typed has to be entered again.
 
 ### Acceptance checks
 

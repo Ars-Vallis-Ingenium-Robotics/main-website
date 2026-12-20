@@ -1,11 +1,7 @@
 @* The task form. With no ExistingTask it adds a milestone; with one it edits that task. *@
 <form method="post" action="/admin/projects/@Project.Plan.Id/task" class="project-form">
     <AntiforgeryToken />
-    @if (ExistingTask is null)
-    {
-        <h3>Add milestone</h3>
-    }
-    else
+    @if (ExistingTask is not null)
     {
         <input type="hidden" name="taskId" value="@ExistingTask.Id" />
     }
@@ -45,12 +41,18 @@
             value="@ExistingTask?.Description"
             maxlength="@ProjectPlanRules.DescriptionMaxLength" />
     </label>
-    @foreach (var other in otherTasks)
+    @if (otherTasks.Count > 0)
     {
-        <label class="check">
-            <input type="checkbox" name="dependency" value="@other.Id" checked="@DependsOn(other)" />
-            Depends on: @other.Title
-        </label>
+        <fieldset class="dependencies">
+            <legend>Depends on</legend>
+            @foreach (var other in otherTasks)
+            {
+                <label class="check">
+                    <input type="checkbox" name="dependency" value="@other.Id" checked="@DependsOn(other)" />
+                    @other.Title
+                </label>
+            }
+        </fieldset>
     }
     <button class="btn @buttonClass">@buttonText</button>
 </form>
