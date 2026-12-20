@@ -1,0 +1,103 @@
+@* The task form. With no ExistingTask it adds a milestone; with one it edits that task. *@
+<form method="post" action="/admin/projects/@Project.Plan.Id/task" class="project-form">
+    <AntiforgeryToken />
+    @if (ExistingTask is not null)
+    {
+        <input type="hidden" name="taskId" value="@ExistingTask.Id" />
+    }
+    <label>
+        Title
+        <input name="title" value="@ExistingTask?.Title" maxlength="@ProjectPlanRules.TitleMaxLength" required />
+    </label>
+    <label>
+        Owner email
+        <input name="ownerEmail" type="email" value="@ExistingTask?.OwnerEmail" required />
+    </label>
+    <label>
+        Status
+        <select name="status">
+            @foreach (var status in ProjectPlanRules.Statuses)
+            {
+                <option selected="@(status == selectedStatus)">@status</option>
+            }
+        </select>
+    </label>
+    <label>
+        Start
+        <input name="startDate" type="date" value="@startDate" required />
+    </label>
+    <label>
+        Due
+        <input name="dueDate" type="date" value="@dueDate" required />
+    </label>
+    <label>
+        Progress %
+        <input name="progress" type="number" min="0" max="100" value="@progress" required />
+    </label>
+    <label>
+        Description (optional)
+        <input
+            name="description"
+            value="@ExistingTask?.Description"
+            maxlength="@ProjectPlanRules.DescriptionMaxLength" />
+    </label>
+    @if (otherTasks.Count > 0)
+    {
+        <fieldset class="dependencies">
+            <legend>Depends on</legend>
+            @foreach (var other in otherTasks)
+            {
+                <label class="check">
+                    <input type="checkbox" name="dependency" value="@other.Id" checked="@DependsOn(other)" />
+                    @other.Title
+                </label>
+            }
+        </fieldset>
+    }
+    <button class="btn @buttonClass">@buttonText</button>
+</form>
+
+@code {
+    [Parameter, EditorRequired]
+    public ProjectView Project { get; set; } = default!;
+
+    /// <summary>The task to edit. Leave unset to show the form that adds a new one.</summary>
+    [Parameter]
+    public ProjectTask? ExistingTask { get; set; }
+
+    private string selectedStatus = ProjectPlanRules.DefaultStatus;
+
+    private string? startDate;
+
+    private string? dueDate;
+
+    private int progress;
+
+    // A task cannot depend on itself, so the task being edited is left out of the choices.
+    private IReadOnlyList<ProjectTask> otherTasks = [];
+
+    private string buttonClass = "btn--accent";
+
+    private string buttonText = "Add milestone";
+
+    protected override void OnParametersSet()
+    {
+        otherTasks = Project.Tasks.Where(other => other.Id != ExistingTask?.Id).ToArray();
+        if (ExistingTask is null)
+        {
+            return;
+        }
+
+        selectedStatus = ExistingTask.Status;
+        startDate = ExistingTask.StartDate.ToString(ProjectPlanRules.DateFormat);
+        dueDate = ExistingTask.DueDate.ToString(ProjectPlanRules.DateFormat);
+        progress = ExistingTask.Progress;
+        buttonClass = "btn--ghost";
+        buttonText = "Save milestone";
+    }
+
+    private bool DependsOn(ProjectTask other)
+    {
+        return ExistingTask is not null && Project.DependsOnTask(ExistingTask, other);
+    }
+}

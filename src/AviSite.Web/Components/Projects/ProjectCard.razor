@@ -1,0 +1,38 @@
+@* One project: its heading, timeline and task list, then the forms a team lead can use, then its history. *@
+<article class="plan">
+    <header>
+        <h2>@Project.Plan.Title</h2>
+        @if (Project.Plan.Description.Length > 0)
+        {
+            <p>@Project.Plan.Description</p>
+        }
+        <p class="muted">
+            Updated
+            <time datetime="@Project.Plan.UpdatedUtc">@ProjectText.Moment(Project.Plan.UpdatedUtc)</time>
+            by @Project.Plan.Actor
+        </p>
+    </header>
+
+    <ProjectTimeline Project="@Project" />
+    <ProjectTaskList Project="@Project" />
+
+    @* The forms stay folded away so the timeline is the first thing on the card, also on a phone. *@
+    @if (Project.CanManage)
+    {
+        <details>
+            <summary>Add milestone</summary>
+            <ProjectTaskEditor Project="@Project" />
+        </details>
+        <details>
+            <summary>Rename or archive project</summary>
+            <ProjectSettingsForms Plan="@Project.Plan" />
+        </details>
+    }
+
+    <ProjectHistory Events="@Project.Events" />
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public ProjectView Project { get; set; } = default!;
+}

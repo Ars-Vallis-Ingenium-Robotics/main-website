@@ -1,0 +1,27 @@
+@* The message shown after a save or archive: what was done, or why it was refused. *@
+@if (problemMessage is not null)
+{
+    <p class="alert" role="alert">@problemMessage</p>
+}
+else if (resultMessage is not null)
+{
+    <p class="alert alert--ok" role="status">@resultMessage</p>
+}
+
+@code {
+    [Parameter]
+    public string? Result { get; set; }
+
+    [Parameter]
+    public string? Problem { get; set; }
+
+    private string? resultMessage;
+
+    private string? problemMessage;
+
+    protected override void OnParametersSet()
+    {
+        resultMessage = ProjectText.ResultMessage(Result);
+        problemMessage = ProjectText.ProblemMessage(Problem);
+    }
+}

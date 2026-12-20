@@ -15,6 +15,8 @@ jobs:
           dotnet-version: "10.0.x"
       - name: CSP lint (no inline handlers, inline scripts or eval)
         run: node tests/e2e/csp-lint.mjs
+      - name: Line length (files held to the readability standard in CONTRIBUTING.md)
+        run: node scripts/check-line-length.mjs
       - name: Backup script tests (made-up data, needs gpg)
         run: python3 tests/backup/test_avi_site_backup.py
       - run: dotnet build src/AviSite.Web -c Release
