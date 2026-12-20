@@ -1,0 +1,24 @@
+# ~/.config/systemd/user/avi-site-backup.service   (user hermes_990-005)
+# Nightly encrypted backup of the production data directory, then a restore check.
+# Started by avi-site-backup.timer. Run it by hand with:
+#   systemctl --user start avi-site-backup.service
+#   journalctl --user -u avi-site-backup.service -n 20
+#
+# One-time setup, documented in docs/backups.md:
+#   - script copied to ~/.local/share/avi-site-backup/ops/avi_site_backup.py
+#   - passphrase in ~/.config/avi-site/backup-passphrase (chmod 600)
+#
+# To also copy each archive to Google Drive, create
+# ~/.config/avi-site/backup.env (chmod 600) with these two lines:
+#   AVI_BACKUP_DRIVE_ACCOUNT=<google account>
+#   AVI_BACKUP_DRIVE_FOLDER=<drive folder id>
+# The file is optional. Without it, archives stay on this host only.
+[Unit]
+Description=AVI Robotics site - nightly data backup (encrypted, restore-checked)
+
+[Service]
+Type=oneshot
+UMask=0077
+EnvironmentFile=-%h/.config/avi-site/backup.env
+ExecStart=/usr/bin/python3 %h/.local/share/avi-site-backup/ops/avi_site_backup.py backup --data-dir %h/.local/share/avi-site-prod/data --out-dir %h/.local/share/avi-site-backup/archives --passfile %h/.config/avi-site/backup-passphrase --label prod --keep 30
+ExecStartPost=/usr/bin/python3 %h/.local/share/avi-site-backup/ops/avi_site_backup.py verify --data-dir %h/.local/share/avi-site-prod/data --out-dir %h/.local/share/avi-site-backup/archives --passfile %h/.config/avi-site/backup-passphrase --label prod

@@ -12,6 +12,7 @@ const maxLineLength = 120;
 
 // Files, and folders whose every file is checked. Paths are from the repository root.
 const checkedPaths = [
+  "deploy/backup",
   "scripts/check-line-length.mjs",
   "src/AviSite.Web/Components/Pages/Admin/Projects.razor",
   "src/AviSite.Web/Components/Projects",
@@ -19,6 +20,7 @@ const checkedPaths = [
   "src/AviSite.Web/Store/ProjectPlanRules.cs",
   "src/AviSite.Web/Store/ProjectPlans.cs",
   "src/AviSite.Web/wwwroot/css/projects.css",
+  "tests/backup",
   "tests/e2e/projects.mjs",
 ];
 

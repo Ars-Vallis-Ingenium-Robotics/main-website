@@ -1,0 +1,14 @@
+# ~/.config/systemd/user/avi-site-backup.timer   (user hermes_990-005)
+#   systemctl --user daemon-reload && systemctl --user enable --now avi-site-backup.timer
+#   systemctl --user list-timers avi-site-backup.timer
+[Unit]
+Description=Nightly AVI Robotics site data backup
+
+[Timer]
+OnCalendar=*-*-* 03:45:00 America/Los_Angeles
+# Run a missed backup at the next boot.
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target
