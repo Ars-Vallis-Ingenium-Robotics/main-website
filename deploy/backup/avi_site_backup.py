@@ -243,12 +243,29 @@ def run_drive(*arguments: str) -> dict | list:
 
 
 def copy_to_drive(archive: Path, account: str, folder: str) -> None:
-    run_drive(
-        "upload", str(archive),
-        "--parent", folder,
-        "--account", account,
-    )
+    """Upload the archive and its checksum file.
+
+    The checksum file goes too, so a copy downloaded from Drive can be
+    checked and restored without anything from this host.
+    """
+    for path in (archive, checksum_file_for(archive)):
+        run_drive(
+            "upload", str(path),
+            "--parent", folder,
+            "--account", account,
+        )
     log(f"uploaded {archive.name} to Google Drive")
+
+
+def delete_from_drive(item: dict, account: str) -> None:
+    # --permanent skips the Drive trash, which would otherwise keep
+    # deleted people's data for another 30 days.
+    run_drive(
+        "delete", item["id"],
+        "--account", account,
+        "--permanent",
+        "--force",
+    )
 
 
 def prune_drive(label: str, keep: int, account: str, folder: str) -> None:
@@ -261,17 +278,16 @@ def prune_drive(label: str, keep: int, account: str, folder: str) -> None:
     files = listing.get("files", []) if isinstance(listing, dict) else listing
     prefix = f"{ARCHIVE_PREFIX}-{label}-"
     ours = [item for item in files if item.get("name", "").startswith(prefix)]
-    ours.sort(key=lambda item: item["name"])
-    for old in ours[:-keep]:
-        # --permanent skips the Drive trash, which would otherwise keep
-        # deleted people's data for another 30 days.
-        run_drive(
-            "delete", old["id"],
-            "--account", account,
-            "--permanent",
-            "--force",
-        )
-        log(f"pruned Google Drive {old['name']}")
+
+    archives = [item for item in ours if not item["name"].endswith(".sha256")]
+    archives.sort(key=lambda item: item["name"])
+    old_names = {item["name"] for item in archives[:-keep]}
+
+    for item in ours:
+        archive_name = item["name"].removesuffix(".sha256")
+        if archive_name in old_names:
+            delete_from_drive(item, account)
+            log(f"pruned Google Drive {item['name']}")
 
 
 # --------------------------------------------------------------------------
@@ -469,8 +485,16 @@ def build_parser() -> argparse.ArgumentParser:
     backup.add_argument("--passfile", required=True)
     backup.add_argument("--label", default="prod")
     backup.add_argument("--keep", type=int, default=30)
-    backup.add_argument("--drive-account")
-    backup.add_argument("--drive-folder")
+    # The Drive settings usually come from the service's environment file,
+    # so the account and folder id stay out of this public repository.
+    backup.add_argument(
+        "--drive-account",
+        default=os.environ.get("AVI_BACKUP_DRIVE_ACCOUNT"),
+    )
+    backup.add_argument(
+        "--drive-folder",
+        default=os.environ.get("AVI_BACKUP_DRIVE_FOLDER"),
+    )
     backup.set_defaults(run=command_backup)
 
     verify = commands.add_parser("verify", help="prove an archive restores")

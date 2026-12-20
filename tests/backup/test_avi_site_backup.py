@@ -9,6 +9,7 @@ here reads or writes real site data. Needs gpg on the PATH.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -23,7 +24,16 @@ LABEL = "selftest"
 
 def run_script(*arguments: str) -> subprocess.CompletedProcess:
     command = [sys.executable, str(SCRIPT), *arguments]
-    return subprocess.run(command, capture_output=True, text=True)
+    # Drop any Drive settings from the caller's environment, so a test run
+    # can never upload a test archive to a real Drive folder.
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if not name.startswith("AVI_BACKUP_DRIVE_")
+    }
+    return subprocess.run(
+        command, capture_output=True, text=True, env=environment
+    )
 
 
 def make_data_directory(data_dir: Path, hours_rows: int = 3) -> None:

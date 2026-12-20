@@ -107,8 +107,15 @@ line above. The timer runs the installed copy, not the checkout.
 
 ## Off-site copy
 
-Add `--drive-account <account> --drive-folder <folder id>` to the end of the
-`ExecStart` line in `avi-site-backup.service`. Uploads go through the host's
+Create `~/.config/avi-site/backup.env` (mode 600) with two lines:
+
+```
+AVI_BACKUP_DRIVE_ACCOUNT=<google account>
+AVI_BACKUP_DRIVE_FOLDER=<drive folder id>
+```
+
+The service reads that file if it exists. It lives on the server, not in
+Git, because this repository is public. Uploads go through the host's
 `gog-session` wrapper. Use a dedicated Drive folder that only the owner can
 open.
 
