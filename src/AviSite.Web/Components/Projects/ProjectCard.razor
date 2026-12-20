@@ -1,0 +1,30 @@
+@* One project: its heading, the forms a team lead can use, the timeline, the history and the task list. *@
+<article class="plan">
+    <header>
+        <h2>@Project.Plan.Title</h2>
+        @if (Project.Plan.Description.Length > 0)
+        {
+            <p>@Project.Plan.Description</p>
+        }
+        <p class="muted">
+            Updated
+            <time datetime="@Project.Plan.UpdatedUtc">@ProjectText.Moment(Project.Plan.UpdatedUtc)</time>
+            by @Project.Plan.Actor
+        </p>
+    </header>
+
+    @if (Project.CanManage)
+    {
+        <ProjectSettingsForms Plan="@Project.Plan" />
+        <ProjectTaskEditor Project="@Project" />
+    }
+
+    <ProjectTimeline Project="@Project" />
+    <ProjectHistory Events="@Project.Events" />
+    <ProjectTaskList Project="@Project" />
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public ProjectView Project { get; set; } = default!;
+}

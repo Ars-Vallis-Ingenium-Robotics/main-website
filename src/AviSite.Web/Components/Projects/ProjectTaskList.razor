@@ -1,0 +1,29 @@
+@* Every task in a project, soonest due first. A team lead also gets an edit form under each one. *@
+<ul class="task-list" aria-label="Milestone list">
+    @foreach (var task in tasksByDueDate)
+    {
+        <li>
+            <strong>@task.Title</strong>
+            · @task.OwnerEmail · @task.Status · due @ProjectText.Date(task.DueDate) · @task.Progress%
+            @if (Project.CanManage)
+            {
+                <details>
+                    <summary>Edit milestone</summary>
+                    <ProjectTaskEditor Project="@Project" ExistingTask="@task" />
+                </details>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired]
+    public ProjectView Project { get; set; } = default!;
+
+    private IReadOnlyList<ProjectTask> tasksByDueDate = [];
+
+    protected override void OnParametersSet()
+    {
+        tasksByDueDate = Project.Tasks.OrderBy(task => task.DueDate).ToArray();
+    }
+}

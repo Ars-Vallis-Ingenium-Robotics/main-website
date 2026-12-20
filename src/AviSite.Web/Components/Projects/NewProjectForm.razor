@@ -1,0 +1,27 @@
+@* The form at the top of the page that creates a project in one of the person's teams. *@
+<form method="post" action="/admin/projects/save" class="project-form">
+    <AntiforgeryToken />
+    <label>
+        Team
+        <select name="teamId" required>
+            @foreach (var team in Teams)
+            {
+                <option value="@team.Id">@team.Name</option>
+            }
+        </select>
+    </label>
+    <label>
+        Project
+        <input name="title" maxlength="@ProjectPlanRules.TitleMaxLength" required />
+    </label>
+    <label>
+        Description (optional)
+        <input name="description" maxlength="@ProjectPlanRules.DescriptionMaxLength" />
+    </label>
+    <button class="btn btn--accent">Create project</button>
+</form>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AccountGroup> Teams { get; set; } = [];
+}

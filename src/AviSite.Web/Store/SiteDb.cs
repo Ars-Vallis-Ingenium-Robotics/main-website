@@ -335,6 +335,50 @@ public sealed class SiteDb
         """,
         // 12: optional shared response passcode. Only a PBKDF2 hash is persisted.
         "ALTER TABLE availability_polls ADD COLUMN access_passcode_hash TEXT;",
+        // 13: project plans, their tasks, task-to-task dependencies and a history of changes.
+        // IF NOT EXISTS because an earlier release created these same tables at start-up, outside the
+        // numbered steps. A database that already has them must still pass through this step cleanly.
+        """
+        CREATE TABLE IF NOT EXISTS project_plans (
+            id TEXT PRIMARY KEY,
+            team_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL,
+            archived INTEGER NOT NULL DEFAULT 0,
+            actor TEXT NOT NULL,
+            updated_utc TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS project_plans_team ON project_plans(team_id, archived);
+        CREATE TABLE IF NOT EXISTS project_tasks (
+            id TEXT PRIMARY KEY,
+            project_id TEXT NOT NULL REFERENCES project_plans(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            owner_email TEXT NOT NULL,
+            status TEXT NOT NULL,
+            start_date TEXT NOT NULL,
+            due_date TEXT NOT NULL,
+            progress INTEGER NOT NULL CHECK(progress BETWEEN 0 AND 100),
+            description TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            updated_utc TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS project_tasks_project ON project_tasks(project_id, start_date);
+        CREATE TABLE IF NOT EXISTS project_dependencies (
+            task_id TEXT NOT NULL REFERENCES project_tasks(id) ON DELETE CASCADE,
+            depends_on TEXT NOT NULL REFERENCES project_tasks(id) ON DELETE CASCADE,
+            PRIMARY KEY(task_id, depends_on),
+            CHECK(task_id <> depends_on)
+        );
+        CREATE TABLE IF NOT EXISTS project_events (
+            id INTEGER PRIMARY KEY,
+            project_id TEXT NOT NULL,
+            task_id TEXT,
+            action TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            at_utc TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS project_events_project ON project_events(project_id, id);
+        """,
     ];
 
     private static void Migrate(SqliteConnection c)

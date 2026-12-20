@@ -1,0 +1,26 @@
+@* Chooses which tasks every project on the page shows. A plain GET form, so it works without JavaScript. *@
+<form method="get" class="project-form filters">
+    <label>
+        Show tasks
+        <select name="filter">
+            @foreach (var choice in ProjectFilter.Choices)
+            {
+                <option value="@choice.Value" selected="@(choice.Value == selected)">@choice.Label</option>
+            }
+        </select>
+    </label>
+    <button class="btn btn--ghost">Filter</button>
+</form>
+
+@code {
+    [Parameter]
+    public string? Filter { get; set; }
+
+    private string selected = ProjectFilter.All;
+
+    protected override void OnParametersSet()
+    {
+        var isKnownChoice = ProjectFilter.Choices.Any(choice => choice.Value == Filter);
+        selected = isKnownChoice ? Filter! : ProjectFilter.All;
+    }
+}

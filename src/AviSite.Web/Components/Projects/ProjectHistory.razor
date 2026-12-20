@@ -1,0 +1,18 @@
+@* A project's recent changes, newest first: what happened, who did it, and when. *@
+<details>
+    <summary>Recent project history</summary>
+    <ol>
+        @foreach (var change in Events)
+        {
+            <li>
+                @change.Action · @change.Actor ·
+                <time datetime="@change.AtUtc">@ProjectText.Moment(change.AtUtc)</time>
+            </li>
+        }
+    </ol>
+</details>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ProjectEvent> Events { get; set; } = [];
+}

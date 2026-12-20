@@ -1,0 +1,25 @@
+@* The two forms a team lead uses on a project itself: rename it, or archive it. *@
+<form method="post" action="/admin/projects/save" class="project-form">
+    <AntiforgeryToken />
+    <input type="hidden" name="id" value="@Plan.Id" />
+    <input type="hidden" name="teamId" value="@Plan.TeamId" />
+    <label>
+        Rename project
+        <input name="title" value="@Plan.Title" maxlength="@ProjectPlanRules.TitleMaxLength" required />
+    </label>
+    <label>
+        Description (optional)
+        <input name="description" value="@Plan.Description" maxlength="@ProjectPlanRules.DescriptionMaxLength" />
+    </label>
+    <button class="btn btn--ghost">Save</button>
+</form>
+
+<form method="post" action="/admin/projects/@Plan.Id/archive">
+    <AntiforgeryToken />
+    <button class="btn btn--ghost">Archive</button>
+</form>
+
+@code {
+    [Parameter, EditorRequired]
+    public ProjectPlan Plan { get; set; } = default!;
+}

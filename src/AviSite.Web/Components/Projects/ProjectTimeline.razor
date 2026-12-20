@@ -1,0 +1,81 @@
+@* A project's timeline: one bar per task, placed by its start and due date, with the same schedule as a table. *@
+<div class="timeline" role="region" aria-label="Gantt timeline for @Project.Plan.Title">
+    <div class="gantt-scale">
+        <span>@ProjectText.Date(Project.Scale.First)</span>
+        <span>@ProjectText.ShortDate(Project.Scale.Middle)</span>
+        <span>@ProjectText.Date(Project.Scale.Last)</span>
+    </div>
+
+    @foreach (var task in Project.VisibleTasks)
+    {
+        <div class="gantt-row">
+            <div class="gantt-label">
+                <strong>@task.Title</strong>
+                <span>@ProjectText.DateRange(task) · @task.Status · @task.Progress%</span>
+                @if (Project.DependencyTitles(task).Length > 0)
+                {
+                    <span>Depends on: @Project.DependencyTitles(task)</span>
+                }
+            </div>
+            <div class="gantt-track" role="img" aria-label="@task.Title: @ProjectText.DateRange(task)">
+                <span style="@BarPlacement(task)" class="@BarClass(task)">@task.Progress%</span>
+            </div>
+        </div>
+    }
+
+    <details class="schedule-table">
+        <summary>Accessible schedule table</summary>
+        <table>
+            <caption>Project schedule</caption>
+            <thead>
+                <tr>
+                    <th>Milestone</th>
+                    <th>Owner</th>
+                    <th>Status</th>
+                    <th>Dates</th>
+                    <th>Progress</th>
+                    <th>Dependencies</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var task in Project.VisibleTasks)
+                {
+                    <tr class="@RowClass(task)">
+                        <th scope="row">@task.Title</th>
+                        <td>@task.OwnerEmail</td>
+                        <td>@task.Status</td>
+                        <td>@ProjectText.DateRange(task)</td>
+                        <td>@task.Progress%</td>
+                        <td>@Project.DependencyTitles(task)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </details>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public ProjectView Project { get; set; } = default!;
+
+    /// <summary>
+    /// Where the bar sits, handed to projects.css as two custom properties.
+    /// The numbers differ for every task, so they cannot live in the stylesheet.
+    /// </summary>
+    private string BarPlacement(ProjectTask task)
+    {
+        var start = Project.Scale.StartPercent(task);
+        var length = Project.Scale.LengthPercent(task);
+        return $"--bar-start: {start}%; --bar-length: {length}%";
+    }
+
+    private static string BarClass(ProjectTask task)
+    {
+        return "gantt-bar " + ProjectText.StatusClass(task.Status);
+    }
+
+    private string? RowClass(ProjectTask task)
+    {
+        return Project.IsOverdue(task) ? "overdue" : null;
+    }
+}
